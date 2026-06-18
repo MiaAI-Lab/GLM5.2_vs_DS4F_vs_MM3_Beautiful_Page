@@ -1,0 +1,531 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Ephemeral</title>
+<style>
+/* ===== RESET & BASE ===== */
+*, *::before, *::after { margin: 0; padding: 0; box-sizing: border-box; }
+html { scroll-behavior: smooth; }
+
+body {
+  font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+  background: #0a0a0f;
+  color: #e8e6e3;
+  line-height: 1.7;
+  overflow-x: hidden;
+}
+
+/* ===== FALLBACK FONTS (before Google Fonts loads) ===== */
+h1, h2, h3, h4 { font-weight: 300; letter-spacing: -0.02em; }
+
+/* ===== AMBIENT BACKGROUND ===== */
+#bg-canvas {
+  position: fixed;
+  top: 0; left: 0;
+  width: 100%; height: 100%;
+  z-index: 0;
+  pointer-events: none;
+}
+
+/* ===== NOISE OVERLAY ===== */
+.noise {
+  position: fixed;
+  top: -50%; left: -50%;
+  width: 200%; height: 200%;
+  z-index: 1;
+  pointer-events: none;
+  opacity: 0.035;
+  background-image: url("data:image/svg+xml,%3Csvg viewBox='0 0 256 256' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='noise'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='4' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23noise)'/%3E%3C/svg%3E");
+  animation: noiseShift 0.5s steps(4) infinite;
+}
+@keyframes noiseShift { 0% { transform: translate(0,0); } 100% { transform: translate(-25%,-25%); } }
+
+/* ===== GRADIENT ORBS ===== */
+.orb {
+  position: fixed;
+  border-radius: 50%;
+  filter: blur(120px);
+  pointer-events: none;
+  z-index: 0;
+  opacity: 0.4;
+  animation: orbFloat 20s ease-in-out infinite alternate;
+}
+.orb--1 {
+  width: 600px; height: 600px;
+  background: radial-gradient(circle, rgba(120,80,255,0.3), transparent 70%);
+  top: -10%; left: -10%;
+  animation-duration: 25s;
+}
+.orb--2 {
+  width: 500px; height: 500px;
+  background: radial-gradient(circle, rgba(255,100,150,0.2), transparent 70%);
+  bottom: -15%; right: -10%;
+  animation-duration: 20s;
+  animation-delay: -5s;
+}
+.orb--3 {
+  width: 400px; height: 400px;
+  background: radial-gradient(circle, rgba(60,200,255,0.15), transparent 70%);
+  top: 40%; left: 50%;
+  animation-duration: 30s;
+  animation-delay: -10s;
+}
+@keyframes orbFloat {
+  0% { transform: translate(0, 0) scale(1); }
+  33% { transform: translate(60px, -40px) scale(1.1); }
+  66% { transform: translate(-30px, 60px) scale(0.9); }
+  100% { transform: translate(40px, -20px) scale(1.05); }
+}
+
+/* ===== LAYOUT ===== */
+.container {
+  position: relative;
+  z-index: 2;
+  max-width: 720px;
+  margin: 0 auto;
+  padding: 0 24px;
+}
+
+section {
+  min-height: 100vh;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  padding: 80px 0;
+}
+
+/* ===== HERO ===== */
+.hero {
+  text-align: center;
+  position: relative;
+}
+
+.hero__badge {
+  display: inline-block;
+  font-size: 0.75rem;
+  letter-spacing: 0.3em;
+  text-transform: uppercase;
+  color: rgba(232,230,227,0.4);
+  border: 1px solid rgba(232,230,227,0.1);
+  padding: 6px 18px;
+  border-radius: 100px;
+  margin-bottom: 40px;
+  backdrop-filter: blur(10px);
+  animation: fadeUp 1s 0.2s both;
+}
+
+.hero h1 {
+  font-size: clamp(3rem, 10vw, 5.5rem);
+  font-weight: 200;
+  line-height: 1.1;
+  margin-bottom: 24px;
+  animation: fadeUp 1s 0.4s both;
+}
+
+.hero h1 .highlight {
+  background: linear-gradient(135deg, #a78bfa, #f472b6, #38bdf8);
+  -webkit-background-clip: text;
+  -webkit-text-fill-color: transparent;
+  background-clip: text;
+}
+
+.hero p {
+  font-size: 1.15rem;
+  color: rgba(232,230,227,0.55);
+  max-width: 520px;
+  margin: 0 auto 48px;
+  font-weight: 300;
+  animation: fadeUp 1s 0.6s both;
+}
+
+.hero__scroll {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  color: rgba(232,230,227,0.3);
+  font-size: 0.8rem;
+  letter-spacing: 0.15em;
+  text-transform: uppercase;
+  animation: fadeUp 1s 0.8s both, bob 3s ease-in-out 1.8s infinite;
+}
+
+.hero__scroll svg {
+  width: 18px; height: 18px;
+  animation: bob 3s ease-in-out infinite;
+}
+
+@keyframes bob {
+  0%, 100% { transform: translateY(0); }
+  50% { transform: translateY(6px); }
+}
+
+/* ===== REVEAL SECTIONS ===== */
+.reveal {
+  opacity: 0;
+  transform: translateY(40px);
+  transition: opacity 0.8s ease, transform 0.8s ease;
+}
+
+.reveal.visible {
+  opacity: 1;
+  transform: translateY(0);
+}
+
+.reveal:nth-child(2) { transition-delay: 0.1s; }
+.reveal:nth-child(3) { transition-delay: 0.2s; }
+
+.section__label {
+  font-size: 0.7rem;
+  letter-spacing: 0.35em;
+  text-transform: uppercase;
+  color: rgba(232,230,227,0.25);
+  margin-bottom: 20px;
+}
+
+.section__title {
+  font-size: clamp(1.8rem, 4vw, 2.6rem);
+  font-weight: 300;
+  margin-bottom: 32px;
+  line-height: 1.3;
+}
+
+.section__title .highlight {
+  background: linear-gradient(135deg, #a78bfa, #f472b6);
+  -webkit-background-clip: text;
+  -webkit-text-fill-color: transparent;
+  background-clip: text;
+}
+
+/* ===== CARDS ===== */
+.cards {
+  display: grid;
+  gap: 20px;
+}
+
+.card {
+  background: rgba(255,255,255,0.03);
+  border: 1px solid rgba(255,255,255,0.06);
+  border-radius: 20px;
+  padding: 32px;
+  backdrop-filter: blur(20px);
+  transition: transform 0.3s ease, border-color 0.3s ease, box-shadow 0.3s ease;
+  cursor: default;
+}
+
+.card:hover {
+  transform: translateY(-4px);
+  border-color: rgba(167,139,250,0.2);
+  box-shadow: 0 20px 60px rgba(0,0,0,0.3);
+}
+
+.card__icon {
+  font-size: 1.8rem;
+  margin-bottom: 16px;
+  display: block;
+}
+
+.card h3 {
+  font-size: 1.1rem;
+  font-weight: 500;
+  margin-bottom: 10px;
+  color: #e8e6e3;
+}
+
+.card p {
+  font-size: 0.9rem;
+  color: rgba(232,230,227,0.5);
+  font-weight: 300;
+  line-height: 1.7;
+}
+
+/* ===== QUOTE ===== */
+.quote-block {
+  text-align: center;
+  padding: 60px 0;
+}
+
+.quote-block blockquote {
+  font-size: clamp(1.3rem, 3vw, 1.8rem);
+  font-weight: 200;
+  font-style: italic;
+  line-height: 1.6;
+  color: rgba(232,230,227,0.7);
+  max-width: 600px;
+  margin: 0 auto 24px;
+}
+
+.quote-block cite {
+  font-size: 0.85rem;
+  font-style: normal;
+  color: rgba(232,230,227,0.3);
+  letter-spacing: 0.05em;
+}
+
+/* ===== DIVIDER ===== */
+.divider {
+  width: 60px;
+  height: 1px;
+  background: linear-gradient(90deg, transparent, rgba(167,139,250,0.4), transparent);
+  margin: 0 auto 40px;
+}
+
+/* ===== FOOTER ===== */
+footer {
+  text-align: center;
+  padding: 60px 0 40px;
+  color: rgba(232,230,227,0.2);
+  font-size: 0.8rem;
+  font-weight: 300;
+  letter-spacing: 0.05em;
+}
+
+/* ===== ANIMATIONS ===== */
+@keyframes fadeUp {
+  from { opacity: 0; transform: translateY(24px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+
+/* ===== RESPONSIVE ===== */
+@media (max-width: 600px) {
+  .card { padding: 24px; }
+  section { min-height: auto; padding: 100px 0; }
+}
+
+/* ===== SCROLLBAR ===== */
+::-webkit-scrollbar { width: 6px; }
+::-webkit-scrollbar-track { background: transparent; }
+::-webkit-scrollbar-thumb { background: rgba(255,255,255,0.08); border-radius: 3px; }
+::-webkit-scrollbar-thumb:hover { background: rgba(255,255,255,0.15); }
+
+/* ===== SELECTION ===== */
+::selection { background: rgba(167,139,250,0.3); color: #fff; }
+
+/* ===== LOADING FADE ===== */
+body { opacity: 0; transition: opacity 0.6s ease; }
+body.loaded { opacity: 1; }
+</style>
+</head>
+<body>
+
+<!-- Ambient canvas -->
+<canvas id="bg-canvas"></canvas>
+
+<!-- Noise overlay -->
+<div class="noise" aria-hidden="true"></div>
+
+<!-- Gradient orbs -->
+<div class="orb orb--1" aria-hidden="true"></div>
+<div class="orb orb--2" aria-hidden="true"></div>
+<div class="orb orb--3" aria-hidden="true"></div>
+
+<!-- ===== HERO ===== -->
+<section class="hero" id="top">
+  <div class="container">
+    <span class="hero__badge">✦ In the beginning</span>
+    <h1>Where light meets<br><span class="highlight">the ephemeral</span></h1>
+    <p>We are made of star-stuff, dreaming in the brief warmth between cosmic breaths. This is a quiet corner of the web — a place to pause, breathe, and remember.</p>
+    <div class="hero__scroll">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M12 5v14M5 12l7 7 7-7"/></svg>
+      <span>Scroll to explore</span>
+    </div>
+  </div>
+</section>
+
+<!-- ===== SECTION 1 ===== -->
+<section>
+  <div class="container">
+    <div class="reveal">
+      <span class="section__label">● 01 &mdash; Wonder</span>
+      <h2 class="section__title">The universe is under no obligation<br>to make sense to you.</h2>
+    </div>
+    <div class="cards reveal">
+      <div class="card">
+        <span class="card__icon">✦</span>
+        <h3>Stardust &amp; Silence</h3>
+        <p>Every atom in your body was forged in the heart of a star that lived and died long before the Earth was born. You are a way for the cosmos to know itself.</p>
+      </div>
+      <div class="card">
+        <span class="card__icon">◈</span>
+        <h3>Brief &amp; Beautiful</h3>
+        <p>The cherry blossom falls, the candle flickers, the wave returns to the ocean. Impermanence is not a flaw — it is the source of all meaning.</p>
+      </div>
+      <div class="card">
+        <span class="card__icon">∞</span>
+        <h3>Pattern &amp; Chaos</h3>
+        <p>Fractals spiral in ferns and galaxies alike. The same laws that shape a snowflake shape the cosmos. Order and entropy dance forever.</p>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ===== QUOTE ===== -->
+<section>
+  <div class="container">
+    <div class="reveal quote-block">
+      <div class="divider"></div>
+      <blockquote>
+        "We are an impossibility in an impossible universe. The mere fact of our existence is so improbable that we must be here for some reason — even if that reason is only to witness."
+      </blockquote>
+      <cite>— adapted from the cosmic perspective</cite>
+    </div>
+  </div>
+</section>
+
+<!-- ===== SECTION 2 ===== -->
+<section>
+  <div class="container">
+    <div class="reveal">
+      <span class="section__label">● 02 &mdash; Reflection</span>
+      <h2 class="section__title">What remains when<br>everything else <span class="highlight">falls away</span>?</h2>
+    </div>
+    <div class="cards reveal">
+      <div class="card">
+        <span class="card__icon">◎</span>
+        <h3>Presence</h3>
+        <p>Not yesterday's regret, not tomorrow's worry — just this breath, this moment, the quiet hum of being alive right now.</p>
+      </div>
+      <div class="card">
+        <span class="card__icon">♢</span>
+        <h3>Connection</h3>
+        <p>We reach across the void with words, with touch, with code. Every message is a small miracle of signal surviving noise.</p>
+      </div>
+      <div class="card">
+        <span class="card__icon">⊹</span>
+        <h3>Wonder</h3>
+        <p>The child who still looks up at the night sky and feels small in the best way — that child never truly leaves us.</p>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ===== FOOTER ===== -->
+<footer>
+  <div class="container">
+    <div class="divider"></div>
+    <p>Made with stardust, code, and quiet intention.</p>
+    <p style="margin-top:8px;">&copy; 2026 &middot; ephemeral &middot; all rights belong to the cosmos</p>
+  </div>
+</footer>
+
+<script>
+// ===== FADE IN BODY =====
+window.addEventListener('DOMContentLoaded', () => {
+  document.body.classList.add('loaded');
+});
+
+// ===== INTERSECTION OBSERVER (reveal animations) =====
+const revealElements = document.querySelectorAll('.reveal');
+const observer = new IntersectionObserver((entries) => {
+  entries.forEach(entry => {
+    if (entry.isIntersecting) {
+      entry.target.classList.add('visible');
+    }
+  });
+}, { threshold: 0.15, rootMargin: '0px 0px -40px 0px' });
+
+revealElements.forEach(el => observer.observe(el));
+
+// ===== PARTICLE STARFIELD (canvas) =====
+const canvas = document.getElementById('bg-canvas');
+const ctx = canvas.getContext('2d');
+let stars = [];
+let mouseX = 0, mouseY = 0;
+
+function resizeCanvas() {
+  canvas.width = window.innerWidth;
+  canvas.height = window.innerHeight;
+  initStars();
+}
+
+function initStars() {
+  const count = Math.floor((canvas.width * canvas.height) / 4000);
+  stars = [];
+  for (let i = 0; i < count; i++) {
+    stars.push({
+      x: Math.random() * canvas.width,
+      y: Math.random() * canvas.height,
+      r: Math.random() * 1.5 + 0.3,
+      alpha: Math.random() * 0.6 + 0.2,
+      speed: Math.random() * 0.02 + 0.005,
+      driftX: (Math.random() - 0.5) * 0.15,
+      driftY: (Math.random() - 0.5) * 0.15,
+      phase: Math.random() * Math.PI * 2,
+    });
+  }
+}
+
+function drawStars() {
+  ctx.clearRect(0, 0, canvas.width, canvas.height);
+
+  stars.forEach(star => {
+    // Subtle twinkle
+    const twinkle = Math.sin(Date.now() * star.speed + star.phase) * 0.3 + 0.7;
+    const alpha = star.alpha * twinkle;
+
+    // Mouse parallax (very subtle)
+    const parallaxX = (mouseX / window.innerWidth - 0.5) * 2 * 2;
+    const parallaxY = (mouseY / window.innerHeight - 0.5) * 2 * 2;
+    const px = star.x + parallaxX;
+    const py = star.y + parallaxY;
+
+    ctx.beginPath();
+    ctx.arc(px, py, star.r, 0, Math.PI * 2);
+    ctx.fillStyle = `rgba(232, 230, 227, ${alpha})`;
+    ctx.fill();
+
+    // Rare larger star glow
+    if (star.r > 1.2) {
+      ctx.beginPath();
+      ctx.arc(px, py, star.r * 3, 0, Math.PI * 2);
+      ctx.fillStyle = `rgba(167, 139, 250, ${alpha * 0.08})`;
+      ctx.fill();
+    }
+  });
+
+  // Occasional shooting star
+  if (Math.random() < 0.002) {
+    const sx = Math.random() * canvas.width;
+    const sy = Math.random() * canvas.height * 0.5;
+    const len = 60 + Math.random() * 80;
+    const angle = Math.PI / 4 + Math.random() * 0.3;
+
+    ctx.beginPath();
+    ctx.moveTo(sx, sy);
+    ctx.lineTo(sx + Math.cos(angle) * len, sy + Math.sin(angle) * len);
+    ctx.strokeStyle = `rgba(232, 230, 227, ${0.2 + Math.random() * 0.3})`;
+    ctx.lineWidth = 1;
+    ctx.stroke();
+
+    // Glow
+    ctx.beginPath();
+    ctx.moveTo(sx, sy);
+    ctx.lineTo(sx + Math.cos(angle) * len * 0.3, sy + Math.sin(angle) * len * 0.3);
+    ctx.strokeStyle = `rgba(232, 230, 227, 0.4)`;
+    ctx.lineWidth = 2;
+    ctx.stroke();
+  }
+
+  requestAnimationFrame(drawStars);
+}
+
+// Mouse tracking for parallax
+document.addEventListener('mousemove', (e) => {
+  mouseX = e.clientX;
+  mouseY = e.clientY;
+});
+
+// Touch tracking
+document.addEventListener('touchmove', (e) => {
+  const touch = e.touches[0];
+  mouseX = touch.clientX;
+  mouseY = touch.clientY;
+}, { passive: true });
+
+window.addEventListener('resize', resizeCanvas);
+resizeCanvas();
+drawStars();
+</script>
+</body>
+</html>
